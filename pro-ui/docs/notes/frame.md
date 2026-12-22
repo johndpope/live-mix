@@ -15,6 +15,7 @@ stays, for a name that is not drawn.
 
 ## pro-progress
 
+How far it is follows its name on one line, and what stops it stands at the end of the bar.
 `left="auto"` works out how long it still takes from its own pace. With `stop=""` it has no button of
 its own, and what stands in `action` is in the place of that while the job runs. It says that a job
 has started only of one that has not come any way yet.

@@ -35,9 +35,13 @@ A form gets `x,y`. Both numbers in its head can be typed, with Tab between them.
 - With a `placeholder` it can be emptied, and is then `mixed` and tells `null`. A drag goes on from the
   `value` it had. With `controlled` it has none of its own, so an empty one is typed into and not dragged.
 - With a `format` that writes the number alone, its `unit` still stands behind it.
-- `--pro-field-room`, set on what stands round several, gives the box of each that room at the end of its row:
-  a column of numbers over each other. What is wrong with one still has the width of the whole column. A
-  `pro-slider` keeps the same room for its number, so its line ends where the boxes begin.
+- Beside a name a number begins where every control begins, close to that name, with its `unit` right behind it, and
+  its box is as wide as a number and not as its row. A panel is read down its names and down what they name, and never
+  across to a number at its far end. `note` says after the box what it is a number of. Without a name the box fills
+  what it stands in. `--pro-field-room`, set on what stands round several, gives each another width, and gives the
+  number of a `pro-slider` the same. What is wrong with one has the width of the whole column.
+- A `pro-slider` beside its name, or in a `pro-row`, has its number first and then its line, so its number stands under
+  the others. Alone, and with its name in it (`inside`), its number is behind.
 
 ## pro-icon
 

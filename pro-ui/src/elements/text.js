@@ -127,7 +127,8 @@ export class ProText extends ProElement {
   kept(from) { if (this.enter !== 'send') this.emit('change', { from, to: this.value }); }
   leaves() {
     const idle = this._from === undefined;
-    this.done(); this._left = true; this.list_?.close();
+    // One that is empty and was only passed by is not wrong yet: it is asked for once it is sent.
+    this.done(); this._left ||= !idle || Boolean(this.value.trim()); this.list_?.close();
     if (idle && this._aside !== undefined) this.sets(this._aside);
     this._aside = undefined; this.draw();
   }
@@ -233,6 +234,8 @@ export class ProText extends ProElement {
   get kind() { return this.secret ? (this._seen ? 'text' : 'password') : (/^(email|url|tel|password)$/.test(this.type) && !this._suggest && this.type) || 'text'; }
   draw() {
     if ((this.field.localName === 'textarea') !== this.many) this.make();
+    // What the page has emptied, as it does once it was sent, begins again.
+    if (!this.value && !this.mixed && this.field.value) this._left = false;
     const f = this.field, wrong = this.judge() || '', shown = this.wrong || (this._left ? wrong : ''), text = this.mixed ? '' : this.value;
     drawName(this); this.$('.star').hidden = !this.needed && !this.required;
     // The caret stays where it was in a text that the app changes under the hand. A shorter one may have

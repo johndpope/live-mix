@@ -21,13 +21,15 @@ export const kept = {
 };
 
 // Everything inside, in the order it is seen: through shadow roots and slots.
-const within = (n) => (n.localName === 'slot' && n.assignedElements({ flatten: true }).length ? n.assignedElements({ flatten: true }) : [...(n.shadowRoot ?? n).children]);
-export const stops = (root) => within(root).flatMap((n) => {
+export const within = (n) => (n.localName === 'slot' && n.assignedElements({ flatten: true }).length ? n.assignedElements({ flatten: true }) : [...(n.shadowRoot ?? n).children]);
+export const stops = (root) => within(root).flatMap(stopsAt);
+// The same of one thing, itself among them.
+export function stopsAt(n) {
   // What has no box of its own (a slot, and `display: contents`) is seen by what stands in it.
   if (n.inert || !n.checkVisibility({ visibilityProperty: true })) return n.localName === 'slot' || !n.inert && getComputedStyle(n).display === 'contents' ? stops(n) : [];
   const own = n.tabIndex >= 0 && !n.disabled && !n.shadowRoot?.delegatesFocus && (n.localName !== 'input' || n.type !== 'hidden');
   return [...(own ? [n] : []), ...stops(n)];
-});
+}
 // A field is what is written in or chosen from.
 const field = 'input:not([type=button], [type=submit], [type=radio]:not(:checked)), textarea, select, [aria-haspopup=listbox], [role=textbox], [role=spinbutton], [role=slider], [role=combobox], [role=switch], [role=checkbox], [role=radio], [role=option]';
 const danger = (el) => { const h = el.getRootNode().host; return el.kind === 'danger' || h?.kind === 'danger' || el.classList.contains('danger'); };

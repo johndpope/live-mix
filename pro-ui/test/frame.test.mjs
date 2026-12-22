@@ -324,13 +324,15 @@ test('the headings of panels under each other begin on one line, also of one tha
   await t.put(`<div id="box" style="width:260px">${panel('a', 'Clip', 'fixed')}${panel('b', 'Words', 'fixed')}</div>`); assert.ok(await lined(2, 'none folds') < x - 6); await t.run(() => { document.querySelector('#box').append(Object.assign(document.createElement('pro-panel'), { heading: 'Colour' })); }); near(await lined(3, 'one that folds came'), x); await t.run(() => document.querySelector('#box').lastElementChild.remove()); assert.ok(await lined(2, 'and went') < x - 6); clean();
 });
 
-test('what switches a panel off stands at the right end of its heading, and Tab comes to all in it in the order they are seen', async () => {
+test('what switches a panel off stands right after its name, and Tab comes to all in it in the order they are seen', async () => {
   for (const more of ['', 'open="false"', 'fixed']) {
     await t.put(`<button id="before">b</button><pro-panel id="p" heading="Colour" switch on changed ${more} style="width:300px"><pro-button slot="tools" id="one" icon="copy" label="Copy"></pro-button><pro-button slot="actions" id="two" icon="more" label="More"></pro-button><p>x</p></pro-panel><button id="after">a</button>`); await t.wait(40);
-    const p = await t.at('#p'), lamp = await t.at('#p', '.lamp'); assert.ok(lamp.r <= p.r && p.r - lamp.r < 12, `${more}: ${p.r - lamp.r} from the right edge`); for (const id of ['#one', '#two']) assert.ok((await t.at(id)).r <= lamp.l + 0.6, `${more}, ${id} left of it`);
+    const p = await t.at('#p'), lamp = await t.at('#p', '.lamp'), name = await t.at('#p', '.words'); assert.ok(lamp.l >= name.r && lamp.l - name.r < 12, `${more}: ${lamp.l - name.r} behind the name`); for (const id of ['#one', '#two']) assert.ok((await t.at(id)).l >= lamp.r + 60, `${more}, ${id} stands at the end`); const last = await t.at('#two'); assert.ok(p.r - last.r < 12, `${more}: ${p.r - last.r} from the right edge`);
+    // All of the head folds what is under it, also between the two.
+    if (more !== 'fixed') { const was = await t.get('#p', 'open'); await t.page.mouse.click(lamp.r + 30, lamp.y); assert.equal(await t.get('#p', 'open'), !was, more); await t.page.mouse.click(lamp.r + 30, lamp.y); }
     const at = [], who = [], held = () => t.run(() => { let el = document.activeElement; const { id } = el; while (el.shadowRoot?.activeElement) el = el.shadowRoot.activeElement; const r = el.getBoundingClientRect(); return [id, r.x + r.width / 2, el.ariaLabel]; });
     await t.focus('#before'); await t.key('Tab'); for (let [id, x, name] = await held(); id !== 'after' && at.length < 9; [id, x, name] = await held()) { at.push(x); who.push(name); await t.key('Tab'); }
-    assert.equal(at.length, more === 'fixed' ? 4 : 5, more); assert.deepEqual(at, at.toSorted((a, b) => a - b), `${more}: ${who}`); assert.equal(who.at(-1), 'Colour on', more);
+    assert.equal(at.length, more === 'fixed' ? 4 : 5, more); assert.deepEqual(at, at.toSorted((a, b) => a - b), `${more}: ${who}`); assert.equal(who[more === 'fixed' ? 0 : 1], 'Colour on', more);
   }
   clean();
 });
@@ -510,6 +512,20 @@ test('what was changed is not lost by a press outside', async () => {
 test('Tab stays inside a dialog, and the focus comes back, also past an opener that is gone', async () => {
   await t.put(dialog()); await t.focus('#o'); await show(); await t.wait(200); const went = []; for (let i = 0; i < 8; i += 1) { await t.key('Tab'); went.push(await t.focused()); } assert.ok(went.every((w) => !/#o|#p/.test(w)), went.join()); assert.ok(went.includes('pro-button#yes'));
   await t.run(() => document.querySelector('#o').remove()); await t.key('Escape'); await t.wait(30); assert.equal(await open(), false); assert.equal(await t.focused(), 'button#p'); clean();
+});
+
+test('what opened a dialog and went gives the focus to what came after it, near before far, and at the end of the page to what came before it', async () => {
+  const page = `<button id="a">a</button><section id="s"><ul><li><button id="b">b</button></li><li id="l"><pro-button id="c">c</pro-button></li><li id="m"><button id="d" disabled>d</button></li></ul></section><p><button id="e">e</button></p>`;
+  for (const [gone, to] of [['#l', 'button#e'], ['#s', 'button#e'], ['#l, p', 'button#b'], ['#s, p', 'button#a']]) {
+    await t.put(page + dialog().replace(/<button id="[op]"[^]*?<\/button>/g, '')); await t.focus('#c'); await show(); await t.wait(30);
+    await t.run((sel) => document.querySelectorAll(sel).forEach((n) => n.remove()), gone); await t.key('Escape'); await t.wait(30); assert.deepEqual([await open(), await t.focused()], [false, to], gone);
+  }
+  await t.put(page + dialog()); await t.focus('#c'); await show(); await t.wait(30); await t.key('Escape'); await t.wait(30); assert.equal(await t.focused(), 'pro-button#c'); clean();
+});
+test('a dialog opens over a page of many things without asking each of them what takes a key', async () => {
+  await t.put(`<div>${'<button>x</button>'.repeat(3000)}</div><button id="q">q</button>${dialog()}`); await t.focus('#q');
+  await t.run(() => { window.asked = 0; const own = Element.prototype.checkVisibility; Element.prototype.checkVisibility = function (...how) { window.asked += 1; return own.apply(this, how); }; }); await show(); await t.wait(30); assert.equal(await open(), true);
+  const asked = await t.run(() => { const n = window.asked; window.asked = 0; return n; }); assert.ok(asked < 300, `${asked} were asked`); await t.key('Escape'); await t.wait(30); assert.equal(await t.focused(), 'button#q'); assert.ok(await t.run(() => window.asked) < 300); clean();
 });
 
 test('a dialog that opened while nothing had the focus gives it to nothing, so that no second Enter presses a stranger', async () => {

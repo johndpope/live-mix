@@ -221,6 +221,7 @@ How far a job is, how long it still takes, and whether it went well.
 <pro-progress label="Export" value="40" left="75"></pro-progress>
 ```
 
+How far it is follows its name on one line, and what stops it stands at the end of the bar.
 `left="auto"` works out how long it still takes from its own pace. With `stop=""` it has no button of
 its own, and what stands in `action` is in the place of that while the job runs. It says that a job
 has started only of one that has not come any way yet.
@@ -814,6 +815,7 @@ no arrow and stays where it stands. Its name is its `label`, or what is written 
 | Slot | What stands there |
 | --- | --- |
 | none | Its name, where there is no `label`. |
+| `note` | What is said of what is under it, or picks it: it follows the name. |
 | `tools` | Buttons at its end. |
 
 | With a mouse and keys | What happens |
@@ -930,7 +932,7 @@ and what switches a panel off stands at its right end.
 | `heading` | words |  | What stands at the head of it. |
 | `open` | yes or no | yes | It is unfolded, or shown. |
 | `fixed` | yes or no |  | It does not fold. |
-| `note` | words |  | A few words at the end of its heading. |
+| `note` | words |  | A few words after its heading. |
 | `summary` | words |  | What stands there in place of `note` while it is folded. |
 | `keep` | words |  | Remembers how it was left, in this browser, under this name. |
 | `icon` | words |  | A drawing, by its name: `iconNames()` lists them. |

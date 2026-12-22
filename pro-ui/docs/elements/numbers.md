@@ -211,6 +211,7 @@ Holds one number, or the two ends of a range, along a line.
 | `state` | some of `automated`, `modulated`, `mapped`, `overridden` |  | What else moves the value. Each has a sign of its own. |
 | `controlled` | yes or no |  | The app sets it: what a hand does is told by `input` and `change`, and is shown where the app sets `value` to it. It is for one number, and no range. |
 | `hides-why` | yes or no |  | Why it is off is told and not drawn where its number is, for an app whose own help says it. |
+| `hide-value` | yes or no |  | Draws no number, for where a field beside it holds the same one. |
 
 | Event | `detail` | When |
 | --- | --- | --- |
@@ -257,14 +258,19 @@ Holds a number that is typed, or dragged like a knob.
 - With a `placeholder` it can be emptied, and is then `mixed` and tells `null`. A drag goes on from the
   `value` it had. With `controlled` it has none of its own, so an empty one is typed into and not dragged.
 - With a `format` that writes the number alone, its `unit` still stands behind it.
-- `--pro-field-room`, set on what stands round several, gives the box of each that room at the end of its row:
-  a column of numbers over each other. What is wrong with one still has the width of the whole column. A
-  `pro-slider` keeps the same room for its number, so its line ends where the boxes begin.
+- Beside a name a number begins where every control begins, close to that name, with its `unit` right behind it, and
+  its box is as wide as a number and not as its row. A panel is read down its names and down what they name, and never
+  across to a number at its far end. `note` says after the box what it is a number of. Without a name the box fills
+  what it stands in. `--pro-field-room`, set on what stands round several, gives each another width, and gives the
+  number of a `pro-slider` the same. What is wrong with one has the width of the whole column.
+- A `pro-slider` beside its name, or in a `pro-row`, has its number first and then its line, so its number stands under
+  the others. Alone, and with its name in it (`inside`), its number is behind.
 
 | Attribute | Takes | At first | What it does |
 | --- | --- | --- | --- |
 | `bare` | yes or no |  | Without its label, which is still its name. |
 | `short` | words |  | A letter in place of the label, such as `W`. |
+| `note` | words |  | A few words after the box, such as what it is a part of. |
 | `speed` | a number |  | Points of dragging for one step. |
 | `travel` | a number |  | Points of dragging from one end to the other. |
 | `axis` | `both`, `x`, `y` | `both` | Which way it is dragged. |

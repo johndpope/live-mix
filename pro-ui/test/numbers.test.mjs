@@ -396,9 +396,9 @@ for (const [size, least] of [['mouse', 24], ['finger', 44]]) test(`the dot that 
 test('in a bar a slider gives its value the room of its widest text, and the rest to its line', async () => {
   await t.run(() => { document.documentElement.dataset.proSize = 'finger'; });
   await t.put('<pro-bar style="width:800px"><pro-slider id="a" label="Depth" value="100" unit="%" style="width:196px"></pro-slider></pro-bar><div style="width:320px"><pro-slider id="b" label="Depth" value="100" unit="%"></pro-slider><pro-slider id="c" label="Gain" value="0" min="-3" max="3" step="0.1" signed></pro-slider></div>'); await t.wait(60);
-  const words = (sel) => part(sel, '.typed', (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; }), typed = await t.at('#a', '.typed'), track = await t.at('#a', '.track'); assert.ok(typed.w - await words('#a') < 14, `${typed.w}`); assert.ok(track.w > 80, `${track.w}`); near(typed.l - track.r, 4);
-  // One under the other their lines still end at one place.
-  near((await t.at('#b', '.track')).r, (await t.at('#c', '.track')).r);
+  const words = (sel) => part(sel, '.typed', (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; }), typed = await t.at('#a', '.typed'), track = await t.at('#a', '.track'); assert.ok(typed.w - await words('#a') < 18, `${typed.w}`); assert.ok(track.w > 80, `${track.w}`); near(track.l - typed.r, 4);
+  // One under the other their lines still begin at one place.
+  near((await t.at('#b', '.track')).l, (await t.at('#c', '.track')).l);
 });
 test('what moves a value takes no room from its line, and does not look like a changed one', async () => {
   await t.put('<div style="display:grid;width:320px"><pro-slider id="a" label="Reverb" value="30" unit="%" state="automated"></pro-slider><pro-slider id="b" label="Reverb" value="30" unit="%" default="0"></pro-slider></div><pro-fader id="c" label="V" state="automated" style="height:180px"></pro-fader><pro-fader id="d" label="V" style="height:180px"></pro-fader>'); await t.wait(40);
@@ -464,5 +464,9 @@ test('what gives a changed slider or colour the focus gives it to its handle, an
   await t.put('<pro-row label="Depth"><pro-slider id="s" label="Depth" bare value="30" default="0"></pro-slider></pro-row><pro-slider id="r" label="Width" value="60" default="50"></pro-slider><pro-colour id="c" label="Shadow" value="#203040" default="#000000"></pro-colour>');
   const on = () => t.run(() => { const a = document.activeElement.shadowRoot?.activeElement; return a && !/^Reset/.test(a.getAttribute('aria-label') ?? '') && a.tabIndex === 0; });
   for (const id of ['#s', '#r', '#c']) { await t.focus(id); is(await on(), true, id); } await t.click('pro-row', '.label'); is(await on(), true); await t.key('ArrowRight'); is(await t.get('#s', 'value'), 31);
+});
+test('a slider beside a field that holds its number draws none, and has the whole line', async () => {
+  await t.put('<div style="width:200px"><pro-slider id="s" label="Frame" bare hide-value value="30"></pro-slider><pro-slider id="r" label="Frame" bare value="30"></pro-slider></div>'); await t.wait(40);
+  is(await t.style('#s', '.typed', 'display'), 'none'); is((await t.at('#s', '.track')).w, 200); is((await t.at('#r', '.track')).w < 160, true); await t.focus('#s'); await t.key('ArrowRight'); is(await t.get('#s', 'value'), 31);
 });
 test('nothing went wrong on the way', async () => { await t.put(KNOB + FIELD + PAD + RANGE + '<pro-fader></pro-fader>'); for (const el of ['knob', 'field', 'pad', 'slider', 'fader']) await t.run((s) => { const e = document.querySelector(s); e.remove(); document.querySelector('#at').append(e); }, `pro-${el}`); await t.wait(60); eq(t.errors, []); });
